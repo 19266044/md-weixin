@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Markdown 转微信排版</title>
+  <meta name="description" content="将 Markdown 实时转换成接近微信公众号编辑器效果的预览，并支持一键复制带样式的富文本。">
+  <script src="https://cdn.staticfile.org/marked/9.1.6/marked.min.js"></script>
+  <style>
+    :root {
+      --page-bg: #f4efe8;
+      --page-bg-soft: #fbf8f3;
+      --text: #2c2925;
+      --muted: #7e766d;
+      --accent: #d37b45;
+      --accent-strong: #b85d24;
+      --shadow: 0 18px 48px rgba(78, 58, 43, 0.12);
+      --editor-font: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --ui-font: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --wx-bg: #ffffff;
+      --wx-text: #2f343b;
+      --wx-text-strong: #14181d;
+      --wx-muted: #7d8691;
+      --wx-line: #e8ebef;
+      --wx-link: #576b95;
+      --wx-highlight: #18a772;
+      --wx-quote-bg: #f6fbf9;
+      --wx-quote-border: #18a772;
+      --wx-code-bg: #f3f5f7;
+      --wx-code-text: #b0305b;
+      --wx-pre-bg: #111822;
+      --wx-pre-text: #dce5ef;
+      --wx-table-head-bg: #f4faf8;
+      --wx-table-stripe: #fafcfd;
+      --article-radius: 18px;
+      --article-title-size: 30px;
+      --article-title-align: left;
+      --article-title-weight: 700;
+      --article-title-spacing: 0;
+      --article-meta-align: left;
+      --article-meta-color: #8d939a;
+      --article-h1-size: 24px;
+      --article-h2-size: 18px;
+      --article-h2-padding-left: 12px;
+      --article-h2-border-width: 4px;
+      --article-blockquote-radius: 0 8px 8px 0;
+      --article-blockquote-padding: 14px 18px;
+      --article-table-radius: 8px;
+      --article-card-shadow: 0 20px 46px rgba(56, 43, 32, 0.12);
+      --article-cover-bg: linear-gradient(135deg, rgba(24,167,114,0.14), rgba(24,167,114,0.04));
+      --article-cover-line: #e8ebef;
+      --article-cover-title: #14181d;
+      --article-cover-meta: #8d939a;
+      --article-body-size: 15px;
+      --article-reading-size: 12px;
+      --article-scale: 1;
+      --ui-border: rgba(195, 175, 155, 0.72);
+      --ui-border-strong: rgba(195, 175, 155, 0.82);
+      --ui-surface: rgba(255, 251, 246, 0.84);
+      --ui-surface-soft: rgba(255, 255, 255, 0.76);
+      --ui-surface-strong: rgba(255, 252, 248, 0.86);
+      --ui-panel-line: #eadfd3;
+      --ui-editor-bg: linear-gradient(180deg, rgba(255, 252, 248, 0.95), rgba(250, 244, 237, 0.95));
+      --ui-editor-placeholder: #9c8f82;
+      --ui-preview-bg: radial-gradient(circle at top, rgba(255, 255, 255, 0.92), rgba(239, 233, 224, 0.95) 100%);
+      --ui-floating-text: #7b6858;
+      --ui-floating-bg: rgba(255, 251, 246, 0.94);
+      --ui-floating-hover: #fffdfa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: var(--ui-font);
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(235, 202, 172, 0.42), transparent 26%),
+        radial-gradient(circle at top right, rgba(255, 255, 255, 0.88), transparent 32%),
+        linear-gradient(180deg, var(--page-bg-soft) 0%, var(--page-bg) 100%);
+    }
+
+    body[data-ui-mode="dark"] {
+      --page-bg: #0f151d;
+      --page-bg-soft: #151d27;
+      --text: #e8edf3;
+      --muted: #93a0af;
+      --shadow: 0 20px 52px rgba(0, 0, 0, 0.28);
+      --ui-border: rgba(93, 112, 132, 0.34);
+      --ui-border-strong: rgba(93, 112, 132, 0.48);
+      --ui-surface: rgba(18, 26, 36, 0.86);
+      --ui-surface-soft: rgba(22, 31, 43, 0.9);
+      --ui-surface-strong: rgba(19, 28, 39, 0.92);
+      --ui-panel-line: rgba(93, 112, 132, 0.24);
+      --ui-editor-bg: linear-gradient(180deg, rgba(18, 27, 38, 0.98), rgba(14, 20, 29, 0.98));
+      --ui-editor-placeholder: #708295;
+      --ui-preview-bg: radial-gradient(circle at top, rgba(32, 43, 57, 0.92), rgba(20, 27, 36, 0.98) 100%);
+      --ui-floating-text: #d8e0e8;
+      --ui-floating-bg: rgba(19, 28, 39, 0.94);
+      --ui-floating-hover: rgba(25, 35, 48, 0.98);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(157, 132, 108, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(157, 132, 108, 0.045) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.34), transparent 90%);
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 24px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 12px;
+      padding: 8px 10px;
+      border: 1px solid var(--ui-border);
+      border-radius: 18px;
+      background: var(--ui-surface);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #efb27f 0%, #d37b45 100%);
+      color: #fff8f1;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 8px 18px rgba(211, 123, 69, 0.20);
+      flex-shrink: 0;
+    }
+
+    .brand-copy {
+      min-width: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 2px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(211, 123, 69, 0.12);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.2;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 999px;
+      background: var(--ui-surface-soft);
+      flex-shrink: 0;
+    }
+
+    .mode-pill button {
+      min-width: 42px;
+      padding: 6px 10px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .mode-pill button:hover {
+      transform: none;
+      background: color-mix(in srgb, var(--ui-surface-soft) 80%, white);
+    }
+
+    .mode-pill button.is-active {
+      background: linear-gradient(135deg, #e89d66 0%, #d37b45 100%);
+      color: #fff8f1;
+      box-shadow: 0 8px 18px rgba(211, 123, 69, 0.18);
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 14px;
+      background: var(--ui-surface-soft);
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .size-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 14px;
+      background: var(--ui-surface-soft);
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .size-field label {
+      white-space: nowrap;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .size-field select {
+      min-width: 78px;
+      max-width: 100px;
+      padding: 7px 26px 7px 10px;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 10px;
+      background: var(--ui-surface-soft);
+      color: var(--text);
+      font: inherit;
+      appearance: none;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .size-slider {
+      width: 88px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .size-value {
+      min-width: 32px;
+      text-align: right;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .field label {
+      white-space: nowrap;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .field select {
+      min-width: 92px;
+      max-width: 126px;
+      padding: 7px 28px 7px 10px;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 10px;
+      background: var(--ui-surface-soft);
+      color: var(--text);
+      font: inherit;
+      appearance: none;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .field select:focus,
+    .meta-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(211, 123, 69, 0.16);
+    }
+
+    .select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .select-wrap::after {
+      content: "▼";
+      position: absolute;
+      right: 10px;
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 10px;
+    }
+
+    button {
+      border-radius: 13px;
+      padding: 10px 16px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .ghost {
+      border: 1px solid var(--ui-border-strong);
+      background: var(--ui-surface-soft);
+      color: var(--text);
+    }
+
+    .ghost:hover {
+      border-color: rgba(184, 93, 36, 0.42);
+      background: color-mix(in srgb, var(--ui-surface-soft) 88%, white);
+    }
+
+    .primary {
+      border: none;
+      background: linear-gradient(135deg, #e89d66 0%, #d37b45 100%);
+      color: #fff9f2;
+      font-weight: 700;
+      box-shadow: 0 14px 28px rgba(211, 123, 69, 0.18);
+    }
+
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) 14px minmax(0, 0.98fr);
+    }
+
+    .pane {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 28px;
+      overflow: hidden;
+      background: var(--ui-surface-strong);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .divider::before {
+      content: "";
+      width: 1px;
+      height: 100%;
+      background: linear-gradient(180deg, transparent 0%, rgba(169, 142, 118, 0.42) 18%, rgba(169, 142, 118, 0.42) 82%, transparent 100%);
+    }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--ui-panel-line);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--ui-surface-soft) 92%, white), color-mix(in srgb, var(--ui-surface) 96%, transparent));
+    }
+
+    .pane-title {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .pane-tip {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .editor {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      resize: none;
+      border: none;
+      outline: none;
+      padding: 22px 20px;
+      background: var(--ui-editor-bg);
+      color: var(--text);
+      font-family: var(--editor-font);
+      font-size: 14px;
+      line-height: 1.8;
+      caret-color: var(--accent);
+      tab-size: 2;
+    }
+
+    .editor::placeholder {
+      color: var(--ui-editor-placeholder);
+    }
+
+    .pane-foot {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 16px 14px;
+      border-top: 1px solid var(--ui-panel-line);
+      background: color-mix(in srgb, var(--ui-surface-soft) 88%, transparent);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pane-foot strong {
+      color: var(--accent-strong);
+      font-weight: 700;
+    }
+
+    .preview-stage {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 26px;
+      background: var(--ui-preview-bg);
+    }
+
+    .article {
+      width: min(100%, 640px);
+      min-height: 100%;
+      margin: 0 auto;
+      padding: 0 30px 44px;
+      border-radius: var(--article-radius);
+      background: var(--wx-bg);
+      color: var(--wx-text);
+      box-shadow: var(--article-card-shadow);
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: var(--article-body-size);
+      line-height: 1.85;
+      word-break: break-word;
+      overflow: hidden;
+    }
+
+    .article-cover {
+      margin: 0 -30px 26px;
+      padding: 28px 30px 22px;
+      border-bottom: 1px solid var(--article-cover-line);
+      background: var(--article-cover-bg);
+    }
+
+    .article-title {
+      margin: 0;
+      color: var(--article-cover-title);
+      font-size: var(--article-title-size);
+      line-height: 1.28;
+      font-weight: var(--article-title-weight);
+      letter-spacing: var(--article-title-spacing);
+      text-align: var(--article-title-align);
+      word-break: break-word;
+    }
+
+    .article-meta {
+      margin-top: 12px;
+      color: var(--article-meta-color);
+      font-size: 13px;
+      text-align: var(--article-meta-align);
+    }
+
+    .article-meta span + span::before {
+      content: "·";
+      margin: 0 8px;
+      color: color-mix(in srgb, var(--article-meta-color) 80%, white);
+    }
+
+    .article-body {
+      padding-top: 4px;
+    }
+
+    .reading-meta {
+      margin: 0 0 18px;
+      color: var(--wx-muted);
+      font-size: var(--article-reading-size);
+      line-height: 1.6;
+      letter-spacing: 0.02em;
+    }
+
+    .empty {
+      min-height: 360px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--wx-muted);
+      padding: 20px 0;
+    }
+
+    .empty-card {
+      max-width: 280px;
+    }
+
+    .empty-icon {
+      width: 62px;
+      height: 62px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--wx-highlight) 14%, white);
+      color: var(--wx-highlight);
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .empty h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      color: var(--wx-text-strong);
+    }
+
+    .empty p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .article-body h1,
+    .article-body h2,
+    .article-body h3,
+    .article-body h4 {
+      margin: 1.5em 0 0.7em;
+      line-height: 1.45;
+      color: var(--wx-text-strong);
+    }
+
+    .article-body h1 {
+      margin-top: 0.2em;
+      font-size: calc(var(--article-h1-size) * var(--article-scale));
+      padding-bottom: 0.45em;
+      border-bottom: 2px solid var(--wx-line);
+    }
+
+    .article-body h2 {
+      font-size: calc(var(--article-h2-size) * var(--article-scale));
+      padding-left: var(--article-h2-padding-left);
+      border-left: var(--article-h2-border-width) solid var(--wx-highlight);
+    }
+
+    .article-body h3 {
+      font-size: calc(16px * var(--article-scale));
+    }
+
+    .article-body p,
+    .article-body ul,
+    .article-body ol,
+    .article-body table,
+    .article-body pre,
+    .article-body blockquote {
+      margin: 0 0 1.3em;
+    }
+
+    .article-body strong {
+      color: var(--wx-text-strong);
+      font-weight: 700;
+    }
+
+    .article-body a {
+      color: var(--wx-link);
+      text-decoration: none;
+      border-bottom: 1px solid color-mix(in srgb, var(--wx-link) 28%, transparent);
+    }
+
+    .article-body ul,
+    .article-body ol {
+      padding-left: 1.7em;
+    }
+
+    .article-body li {
+      margin-bottom: 0.45em;
+    }
+
+    .article-body ul li::marker {
+      color: var(--wx-highlight);
+    }
+
+    .article-body blockquote {
+      padding: var(--article-blockquote-padding);
+      border-left: 3px solid var(--wx-quote-border);
+      border-radius: var(--article-blockquote-radius);
+      background: var(--wx-quote-bg);
+      color: var(--wx-muted);
+      font-size: 14px;
+    }
+
+    .article-body code {
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--wx-code-bg);
+      color: var(--wx-code-text);
+      font-family: var(--editor-font);
+      font-size: calc(13px * var(--article-scale));
+    }
+
+    .article-body pre {
+      padding: 18px;
+      border-radius: 10px;
+      overflow: auto;
+      background: var(--wx-pre-bg);
+      color: var(--wx-pre-text);
+      font-size: calc(13px * var(--article-scale));
+      line-height: 1.65;
+    }
+
+    .article-body pre code {
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      margin: 1.2em auto;
+      border-radius: 8px;
+    }
+
+    .article-body hr {
+      margin: 2em 0;
+      border: none;
+      border-top: 1px solid var(--wx-line);
+    }
+
+    .article-body .table-shell {
+      margin: 0 0 1.3em;
+      overflow: hidden;
+      border: 1px solid var(--wx-line);
+      border-radius: var(--article-table-radius);
+      background: var(--wx-bg);
+    }
+
+    .article-body table {
+      width: 100%;
+      margin: 0;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: calc(14px * var(--article-scale));
+    }
+
+    .article-body th {
+      padding: 11px 13px;
+      border-bottom: 2px solid var(--wx-highlight);
+      background: var(--wx-table-head-bg);
+      color: var(--wx-text-strong);
+      text-align: left;
+      font-weight: 700;
+      border-right: 1px solid var(--wx-line);
+    }
+
+    .article-body td {
+      padding: 10px 13px;
+      border-top: 1px solid var(--wx-line);
+      vertical-align: top;
+      border-right: 1px solid var(--wx-line);
+    }
+
+    .article-body th:last-child,
+    .article-body td:last-child {
+      border-right: none;
+    }
+
+    .article-body tr:nth-child(even) td {
+      background: var(--wx-table-stripe);
+    }
+
+    .toast {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translate(-50%, -120px);
+      padding: 12px 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #e89d66 0%, #d37b45 100%);
+      color: #fff7ef;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 16px 34px rgba(211, 123, 69, 0.24);
+      transition: transform 0.28s ease;
+      z-index: 20;
+    }
+
+    .toast.show {
+      transform: translate(-50%, 0);
+    }
+
+    .back-to-top {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 999px;
+      background: var(--ui-floating-bg);
+      color: var(--ui-floating-text);
+      box-shadow: 0 14px 28px rgba(78, 58, 43, 0.14);
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+      z-index: 18;
+    }
+
+    .back-to-top:hover {
+      background: var(--ui-floating-hover);
+      color: var(--text);
+      border-color: rgba(184, 93, 36, 0.32);
+    }
+
+    .back-to-top.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      .divider {
+        display: none;
+      }
+
+      .preview-stage {
+        padding: 16px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .shell {
+        padding: 14px;
+      }
+
+      .topbar {
+        grid-template-columns: 1fr;
+        padding: 16px;
+      }
+
+      .controls {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .mode-pill {
+        order: -1;
+      }
+
+      .field {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .field select,
+      .size-field select {
+        min-width: 0;
+        width: 100%;
+      }
+
+      .size-field {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+      }
+
+      .size-slider {
+        width: 100%;
+      }
+
+      h1 {
+        font-size: 15px;
+      }
+
+      .pane-tip {
+        font-size: 12px;
+      }
+
+      .article {
+        padding: 0 18px 32px;
+      }
+
+      .article-cover {
+        margin: 0 -18px 22px;
+        padding: 22px 18px 18px;
+      }
+
+      .article-title {
+        font-size: 25px;
+      }
+
+      .back-to-top {
+        right: 14px;
+        bottom: 16px;
+        width: 42px;
+        height: 42px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div class="brand-copy">
+          <div class="eyebrow">Markdown to WeChat</div>
+          <h1>Markdown 微信排版转换器</h1>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="mode-pill" id="modePill" aria-label="界面模式">
+          <button type="button" data-mode="auto" title="自动">A</button>
+          <button type="button" data-mode="light" title="白天">☀</button>
+          <button type="button" data-mode="dark" title="夜间">☾</button>
+        </div>
+        <div class="field">
+          <label for="themeSelect">主题</label>
+          <span class="select-wrap">
+            <select id="themeSelect">
+              <option value="minimal">极简留白</option>
+              <option value="wechat-default">微信默认</option>
+              <option value="emerald">清新青绿</option>
+              <option value="sky">知识蓝</option>
+              <option value="slate">商务灰蓝</option>
+              <option value="xiaohongshu">小红书红</option>
+              <option value="rose">轻奢玫瑰</option>
+              <option value="teal">科技青</option>
+              <option value="indigo">静夜靛蓝</option>
+              <option value="amber">暖纸琥珀</option>
+            </select>
+          </span>
+        </div>
+        <div class="field">
+          <label for="layoutSelect">版式</label>
+          <span class="select-wrap">
+            <select id="layoutSelect">
+              <option value="clean">简洁正文</option>
+              <option value="magazine">杂志封面</option>
+              <option value="notebook">手账卡片</option>
+              <option value="headline">强标题风格</option>
+            </select>
+          </span>
+        </div>
+        <div class="size-field">
+          <label for="fontPresetSelect">字号</label>
+          <span class="select-wrap">
+            <select id="fontPresetSelect">
+              <option value="14">小</option>
+              <option value="15">默认</option>
+              <option value="16">舒适</option>
+              <option value="18">大</option>
+              <option value="custom">自定义</option>
+            </select>
+          </span>
+          <input id="fontSizeRange" class="size-slider" type="range" min="13" max="20" step="1" value="15" aria-label="字号滑杆">
+          <span id="fontSizeValue" class="size-value">15px</span>
+        </div>
+        <button class="ghost" id="importBtn" type="button">导入 .md</button>
+        <button class="ghost" id="clearBtn" type="button">清空</button>
+        <button class="ghost" id="sampleBtn" type="button">载入示例</button>
+        <button class="primary" id="copyBtn" type="button">复制到微信</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="pane">
+        <div class="pane-head">
+          <div class="pane-title">Markdown 编辑区</div>
+          <div class="pane-tip">支持标题、列表、表格、引用、代码块</div>
+        </div>
+        <textarea
+          id="editor"
+          class="editor"
+          placeholder="把你的 Markdown 粘贴到这里。
+
+支持实时预览与一键复制。
+也可以点右上角直接导入 .md 文件。"
+        ></textarea>
+        <div class="pane-foot" id="stats">
+          <div>字数 <strong>0</strong></div>
+          <div>段落 <strong>0</strong></div>
+          <div>标题 <strong>0</strong></div>
+          <div>表格 <strong>0</strong></div>
+        </div>
+      </section>
+
+      <div class="divider" aria-hidden="true"></div>
+
+      <section class="pane">
+        <div class="pane-head">
+          <div class="pane-title">微信预览</div>
+          <div class="pane-tip">复制时会把版式、颜色和边框内联进 HTML</div>
+        </div>
+        <div class="preview-stage" id="previewStage">
+          <article class="article" id="preview">
+            <div class="article-body">
+              <div class="empty">
+                <div class="empty-card">
+                  <div class="empty-icon">W</div>
+                  <h2>还没有内容</h2>
+                  <p>左侧输入 Markdown，这里会立即显示适合微信公众号的排版效果。</p>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <input id="fileInput" class="hidden-input" type="file" accept=".md,.markdown,text/markdown,text/plain">
+  <div class="toast" id="toast" aria-live="polite"></div>
+  <button id="backToTopBtn" class="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script>
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function applyInlineMarkdown(text) {
+      let html = escapeHtml(text);
+      html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+      html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+      html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      html = html.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      html = html.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+      return html;
+    }
+
+    function parseFallbackMarkdown(markdown) {
+      const normalized = String(markdown || "").replace(/\r\n/g, "\n");
+      const lines = normalized.split("\n");
+      const blocks = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+          i += 1;
+          continue;
+        }
+
+        if (lines[i + 1] && /^\|?(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[i + 1].trim()) && /^\|.*\|$/.test(trimmed)) {
+          const tableLines = [line, lines[i + 1]];
+          i += 2;
+          while (i < lines.length && /^\|.*\|$/.test(lines[i].trim())) {
+            tableLines.push(lines[i]);
+            i += 1;
+          }
+
+          const rows = tableLines.map((row) => row.trim().replace(/^\||\|$/g, "").split("|").map((cell) => applyInlineMarkdown(cell.trim())));
+          const header = rows[0];
+          const body = rows.slice(2);
+          blocks.push(
+            `<table><thead><tr>${header.map((cell) => `<th>${cell}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+          );
+          continue;
+        }
+
+        if (trimmed.startsWith("```")) {
+          const codeLines = [];
+          i += 1;
+          while (i < lines.length && !lines[i].trim().startsWith("```")) {
+            codeLines.push(lines[i]);
+            i += 1;
+          }
+          i += 1;
+          blocks.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+          continue;
+        }
+
+        if (/^#{1,6}\s/.test(trimmed)) {
+          const level = trimmed.match(/^#+/)[0].length;
+          blocks.push(`<h${level}>${applyInlineMarkdown(trimmed.slice(level).trim())}</h${level}>`);
+          i += 1;
+          continue;
+        }
+
+        if (/^>\s?/.test(trimmed)) {
+          const quoteLines = [];
+          while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+            quoteLines.push(applyInlineMarkdown(lines[i].trim().replace(/^>\s?/, "")));
+            i += 1;
+          }
+          blocks.push(`<blockquote>${quoteLines.join("<br>")}</blockquote>`);
+          continue;
+        }
+
+        if (/^(-|\*|\+)\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^(-|\*|\+)\s+/.test(lines[i].trim())) {
+            items.push(`<li>${applyInlineMarkdown(lines[i].trim().replace(/^(-|\*|\+)\s+/, ""))}</li>`);
+            i += 1;
+          }
+          blocks.push(`<ul>${items.join("")}</ul>`);
+          continue;
+        }
+
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+            items.push(`<li>${applyInlineMarkdown(lines[i].trim().replace(/^\d+\.\s+/, ""))}</li>`);
+            i += 1;
+          }
+          blocks.push(`<ol>${items.join("")}</ol>`);
+          continue;
+        }
+
+        if (/^---+$/.test(trimmed) || /^\*\*\*+$/.test(trimmed)) {
+          blocks.push("<hr>");
+          i += 1;
+          continue;
+        }
+
+        const paragraph = [trimmed];
+        i += 1;
+        while (i < lines.length && lines[i].trim() && !/^#{1,6}\s/.test(lines[i].trim()) && !/^>\s?/.test(lines[i].trim()) && !/^(-|\*|\+)\s+/.test(lines[i].trim()) && !/^\d+\.\s+/.test(lines[i].trim()) && !/^\|.*\|$/.test(lines[i].trim()) && !lines[i].trim().startsWith("```")) {
+          paragraph.push(lines[i].trim());
+          i += 1;
+        }
+        blocks.push(`<p>${applyInlineMarkdown(paragraph.join("<br>"))}</p>`);
+      }
+
+      return blocks.join("\n");
+    }
+
+    const markdownEngine = window.marked
+      ? {
+          parse(markdown) {
+            window.marked.setOptions({
+              gfm: true,
+              breaks: true
+            });
+            return window.marked.parse(markdown);
+          },
+          mode: "cdn"
+        }
+      : {
+          parse: parseFallbackMarkdown,
+          mode: "offline"
+        };
+
+    const themes = {
+      minimal: {
+        label: "极简留白",
+        vars: {
+          "--wx-bg": "#ffffff",
+          "--wx-text": "#30343a",
+          "--wx-text-strong": "#181b20",
+          "--wx-muted": "#8d949c",
+          "--wx-line": "#edf0f2",
+          "--wx-link": "#5f6b78",
+          "--wx-highlight": "#d8dee4",
+          "--wx-quote-bg": "#fafbfc",
+          "--wx-quote-border": "#d8dee4",
+          "--wx-code-bg": "#f6f7f8",
+          "--wx-code-text": "#58616b",
+          "--wx-pre-bg": "#f7f8f9",
+          "--wx-pre-text": "#2f343b",
+          "--wx-table-head-bg": "#fafbfc",
+          "--wx-table-stripe": "#fdfdfd"
+        }
+      },
+      "wechat-default": {
+        label: "微信默认",
+        vars: {
+          "--wx-bg": "#ffffff",
+          "--wx-text": "#2f343b",
+          "--wx-text-strong": "#171a1f",
+          "--wx-muted": "#8c929a",
+          "--wx-line": "#dfe3e8",
+          "--wx-link": "#576b95",
+          "--wx-highlight": "#d1d8df",
+          "--wx-quote-bg": "#fafbfc",
+          "--wx-quote-border": "#d7dde4",
+          "--wx-code-bg": "#f4f5f7",
+          "--wx-code-text": "#444b57",
+          "--wx-pre-bg": "#f7f8fa",
+          "--wx-pre-text": "#2f343b",
+          "--wx-table-head-bg": "#f7f8fa",
+          "--wx-table-stripe": "#fcfcfd"
+        }
+      },
+      emerald: {
+        label: "清新青绿",
+        vars: {
+          "--wx-bg": "#ffffff",
+          "--wx-text": "#2f343b",
+          "--wx-text-strong": "#14181d",
+          "--wx-muted": "#7d8691",
+          "--wx-line": "#e8ebef",
+          "--wx-link": "#576b95",
+          "--wx-highlight": "#18a772",
+          "--wx-quote-bg": "#f6fbf9",
+          "--wx-quote-border": "#18a772",
+          "--wx-code-bg": "#f3f5f7",
+          "--wx-code-text": "#b0305b",
+          "--wx-pre-bg": "#111822",
+          "--wx-pre-text": "#dce5ef",
+          "--wx-table-head-bg": "#f4faf8",
+          "--wx-table-stripe": "#fafcfd"
+        }
+      },
+      sky: {
+        label: "知识蓝",
+        vars: {
+          "--wx-bg": "#ffffff",
+          "--wx-text": "#2f3b4a",
+          "--wx-text-strong": "#182432",
+          "--wx-muted": "#7b8a99",
+          "--wx-line": "#e4edf6",
+          "--wx-link": "#3f78b8",
+          "--wx-highlight": "#4f8fd6",
+          "--wx-quote-bg": "#f4f9ff",
+          "--wx-quote-border": "#4f8fd6",
+          "--wx-code-bg": "#eef5ff",
+          "--wx-code-text": "#2f6aa8",
+          "--wx-pre-bg": "#162538",
+          "--wx-pre-text": "#e2efff",
+          "--wx-table-head-bg": "#eff6ff",
+          "--wx-table-stripe": "#f9fbff"
+        }
+      },
+      slate: {
+        label: "商务灰蓝",
+        vars: {
+          "--wx-bg": "#ffffff",
+          "--wx-text": "#37414d",
+          "--wx-text-strong": "#1e2630",
+          "--wx-muted": "#7f8894",
+          "--wx-line": "#e3e8ee",
+          "--wx-link": "#5a6f8d",
+          "--wx-highlight": "#6e8199",
+          "--wx-quote-bg": "#f6f8fb",
+          "--wx-quote-border": "#6e8199",
+          "--wx-code-bg": "#f2f5f8",
+          "--wx-code-text": "#5f6d7b",
+          "--wx-pre-bg": "#1e2630",
+          "--wx-pre-text": "#dce4ed",
+          "--wx-table-head-bg": "#f4f7fa",
+          "--wx-table-stripe": "#fafcfd"
+        }
+      },
+      xiaohongshu: {
+        label: "小红书红",
+        vars: {
+          "--wx-bg": "#ffffff",
+          "--wx-text": "#3a3134",
+          "--wx-text-strong": "#24181d",
+          "--wx-muted": "#8d7a81",
+          "--wx-line": "#f0dfe4",
+          "--wx-link": "#d84b6a",
+          "--wx-highlight": "#ef476f",
+          "--wx-quote-bg": "#fff4f7",
+          "--wx-quote-border": "#ef476f",
+          "--wx-code-bg": "#fff0f4",
+          "--wx-code-text": "#c93c60",
+          "--wx-pre-bg": "#2d1620",
+          "--wx-pre-text": "#ffe5ec",
+          "--wx-table-head-bg": "#fff3f6",
+          "--wx-table-stripe": "#fffafb"
+        }
+      },
+      rose: {
+        label: "轻奢玫瑰",
+        vars: {
+          "--wx-bg": "#fffdfd",
+          "--wx-text": "#46363d",
+          "--wx-text-strong": "#2c1d24",
+          "--wx-muted": "#9a7d88",
+          "--wx-line": "#f0e1e7",
+          "--wx-link": "#b76a86",
+          "--wx-highlight": "#c9899f",
+          "--wx-quote-bg": "#fff7fa",
+          "--wx-quote-border": "#c9899f",
+          "--wx-code-bg": "#fbf0f4",
+          "--wx-code-text": "#9a5872",
+          "--wx-pre-bg": "#2b1b23",
+          "--wx-pre-text": "#f8e8ee",
+          "--wx-table-head-bg": "#fdf3f6",
+          "--wx-table-stripe": "#fffafb"
+        }
+      },
+      teal: {
+        label: "科技青",
+        vars: {
+          "--wx-bg": "#fbfeff",
+          "--wx-text": "#23383d",
+          "--wx-text-strong": "#112429",
+          "--wx-muted": "#6f8b91",
+          "--wx-line": "#dcecef",
+          "--wx-link": "#0f8b8d",
+          "--wx-highlight": "#13a3a5",
+          "--wx-quote-bg": "#f2fbfb",
+          "--wx-quote-border": "#13a3a5",
+          "--wx-code-bg": "#ebf8f8",
+          "--wx-code-text": "#0d7377",
+          "--wx-pre-bg": "#10252a",
+          "--wx-pre-text": "#daf4f5",
+          "--wx-table-head-bg": "#edf9f9",
+          "--wx-table-stripe": "#f8fcfc"
+        }
+      },
+      indigo: {
+        label: "静夜靛蓝",
+        vars: {
+          "--wx-bg": "#ffffff",
+          "--wx-text": "#303548",
+          "--wx-text-strong": "#181d30",
+          "--wx-muted": "#7b8298",
+          "--wx-line": "#e6e9f6",
+          "--wx-link": "#5160be",
+          "--wx-highlight": "#6279f2",
+          "--wx-quote-bg": "#f5f7ff",
+          "--wx-quote-border": "#6279f2",
+          "--wx-code-bg": "#f2f4ff",
+          "--wx-code-text": "#4e59a8",
+          "--wx-pre-bg": "#182137",
+          "--wx-pre-text": "#e1e7ff",
+          "--wx-table-head-bg": "#f4f6ff",
+          "--wx-table-stripe": "#fafbff"
+        }
+      },
+      amber: {
+        label: "暖纸琥珀",
+        vars: {
+          "--wx-bg": "#fffdf8",
+          "--wx-text": "#43372c",
+          "--wx-text-strong": "#221a14",
+          "--wx-muted": "#948271",
+          "--wx-line": "#efe2cf",
+          "--wx-link": "#9a6530",
+          "--wx-highlight": "#c98d2e",
+          "--wx-quote-bg": "#fff7ea",
+          "--wx-quote-border": "#c98d2e",
+          "--wx-code-bg": "#fbf1df",
+          "--wx-code-text": "#9a6530",
+          "--wx-pre-bg": "#2d2115",
+          "--wx-pre-text": "#f6ead7",
+          "--wx-table-head-bg": "#fff5e6",
+          "--wx-table-stripe": "#fffdfa"
+        }
+      }
+    };
+
+    const layouts = {
+      clean: {
+        label: "简洁正文",
+        vars: {
+          "--article-radius": "18px",
+          "--article-title-size": "30px",
+          "--article-title-align": "left",
+          "--article-title-weight": "700",
+          "--article-title-spacing": "0",
+          "--article-meta-align": "left",
+          "--article-meta-color": "#8d939a",
+          "--article-h1-size": "24px",
+          "--article-h2-size": "18px",
+          "--article-h2-padding-left": "12px",
+          "--article-h2-border-width": "4px",
+          "--article-blockquote-radius": "0 8px 8px 0",
+          "--article-blockquote-padding": "14px 18px",
+          "--article-table-radius": "8px",
+          "--article-card-shadow": "0 20px 46px rgba(56, 43, 32, 0.12)",
+          "--article-cover-bg": "linear-gradient(135deg, rgba(24,167,114,0.14), rgba(24,167,114,0.04))",
+          "--article-cover-line": "var(--wx-line)",
+          "--article-cover-title": "var(--wx-text-strong)",
+          "--article-cover-meta": "#8d939a"
+        }
+      },
+      magazine: {
+        label: "杂志封面",
+        vars: {
+          "--article-radius": "26px",
+          "--article-title-size": "34px",
+          "--article-title-align": "center",
+          "--article-title-weight": "800",
+          "--article-title-spacing": "0.02em",
+          "--article-meta-align": "center",
+          "--article-meta-color": "#69707b",
+          "--article-h1-size": "26px",
+          "--article-h2-size": "19px",
+          "--article-h2-padding-left": "0px",
+          "--article-h2-border-width": "0px",
+          "--article-blockquote-radius": "16px",
+          "--article-blockquote-padding": "18px 20px",
+          "--article-table-radius": "14px",
+          "--article-card-shadow": "0 28px 58px rgba(44, 37, 31, 0.13)",
+          "--article-cover-bg": "linear-gradient(180deg, rgba(255,255,255,0.86), rgba(242,246,250,0.98))",
+          "--article-cover-line": "transparent",
+          "--article-cover-title": "#12161d",
+          "--article-cover-meta": "#6f7885"
+        }
+      },
+      notebook: {
+        label: "手账卡片",
+        vars: {
+          "--article-radius": "24px",
+          "--article-title-size": "31px",
+          "--article-title-align": "left",
+          "--article-title-weight": "700",
+          "--article-title-spacing": "0.01em",
+          "--article-meta-align": "left",
+          "--article-meta-color": "#8a7b6f",
+          "--article-h1-size": "24px",
+          "--article-h2-size": "18px",
+          "--article-h2-padding-left": "14px",
+          "--article-h2-border-width": "6px",
+          "--article-blockquote-radius": "16px",
+          "--article-blockquote-padding": "16px 18px",
+          "--article-table-radius": "16px",
+          "--article-card-shadow": "0 18px 40px rgba(74, 56, 42, 0.10)",
+          "--article-cover-bg": "linear-gradient(135deg, rgba(255,247,238,1), rgba(251,243,233,0.92))",
+          "--article-cover-line": "#f0e1d4",
+          "--article-cover-title": "#2d231b",
+          "--article-cover-meta": "#8a7b6f"
+        }
+      },
+      headline: {
+        label: "强标题风格",
+        vars: {
+          "--article-radius": "20px",
+          "--article-title-size": "36px",
+          "--article-title-align": "left",
+          "--article-title-weight": "900",
+          "--article-title-spacing": "-0.02em",
+          "--article-meta-align": "left",
+          "--article-meta-color": "#6e7480",
+          "--article-h1-size": "28px",
+          "--article-h2-size": "20px",
+          "--article-h2-padding-left": "16px",
+          "--article-h2-border-width": "6px",
+          "--article-blockquote-radius": "10px",
+          "--article-blockquote-padding": "18px 20px",
+          "--article-table-radius": "10px",
+          "--article-card-shadow": "0 24px 50px rgba(42, 34, 29, 0.14)",
+          "--article-cover-bg": "linear-gradient(135deg, rgba(24,167,114,0.18), rgba(24,167,114,0.02))",
+          "--article-cover-line": "transparent",
+          "--article-cover-title": "#0f141a",
+          "--article-cover-meta": "#6d7581"
+        }
+      }
+    };
+
+    const editor = document.getElementById("editor");
+    const preview = document.getElementById("preview");
+    const previewStage = document.getElementById("previewStage");
+    const stats = document.getElementById("stats");
+    const toast = document.getElementById("toast");
+    const backToTopBtn = document.getElementById("backToTopBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const importBtn = document.getElementById("importBtn");
+    const fileInput = document.getElementById("fileInput");
+    const modePill = document.getElementById("modePill");
+    const modeButtons = Array.from(modePill.querySelectorAll("button[data-mode]"));
+    const fontPresetSelect = document.getElementById("fontPresetSelect");
+    const fontSizeRange = document.getElementById("fontSizeRange");
+    const fontSizeValue = document.getElementById("fontSizeValue");
+    const themeSelect = document.getElementById("themeSelect");
+    const layoutSelect = document.getElementById("layoutSelect");
+
+    const sampleMarkdown = `很多人写公众号，真正花时间的不是写内容，而是把内容从 Markdown 整理成微信编辑器能接受的样子。
+
+## 这个页面做了什么
+
+- 左侧负责输入 Markdown
+- 右侧模拟公众号阅读体验
+- 点击按钮可以直接复制富文本
+
+> 如果你经常在 AI、Notion、Obsidian 里写初稿，这类转换器会明显节省整理时间。
+
+## 一个简单表格
+
+| 场景 | 以前 | 现在 |
+| --- | --- | --- |
+| 写提纲 | 手动整理 | Markdown 直接生成 |
+| 调整样式 | 反复粘贴测试 | 实时预览 |
+| 发到微信 | 纯文本丢格式 | 复制 HTML 粘贴 |
+
+## 一段代码
+
+\`\`\`js
+function publish(article) {
+  return article.trim().length > 0;
+}
+\`\`\`
+
+最后，建议你在发文前仍然检查一次图片宽度、标题层级和引用块样式。`;
+
+    const savedTheme = window.localStorage.getItem("md-weixn-theme");
+    const savedLayout = window.localStorage.getItem("md-weixn-layout");
+    const savedMode = window.localStorage.getItem("md-weixn-ui-mode");
+    const savedFontSize = Number(window.localStorage.getItem("md-weixn-font-size"));
+    let currentTheme = themes[savedTheme] ? savedTheme : "wechat-default";
+    let currentLayout = layouts[savedLayout] ? savedLayout : "clean";
+    let currentMode = savedMode || "auto";
+    let currentFontSize = Number.isFinite(savedFontSize) && savedFontSize >= 13 && savedFontSize <= 20 ? savedFontSize : 15;
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => {
+        toast.classList.remove("show");
+      }, 1800);
+    }
+
+    function getEmptyState() {
+      return `
+        <div class="empty">
+          <div class="empty-card">
+            <div class="empty-icon">W</div>
+            <h2>还没有内容</h2>
+            <p>左侧输入 Markdown，这里会立即显示适合微信公众号的排版效果。</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateBackToTopVisibility() {
+      const previewScrolled = previewStage ? previewStage.scrollTop > 220 : false;
+      const pageScrolled = window.scrollY > 220;
+      backToTopBtn.classList.toggle("is-visible", previewScrolled || pageScrolled);
+    }
+
+    function getReadingStats(markdown) {
+      const cleaned = String(markdown || "")
+        .replace(/```[\s\S]*?```/g, " ")
+        .replace(/`[^`]*`/g, " ")
+        .replace(/\!\[[^\]]*\]\([^)]+\)/g, " ")
+        .replace(/\[[^\]]*\]\([^)]+\)/g, " ")
+        .replace(/[#>*_\-\|~]/g, " ")
+        .replace(/\s+/g, "");
+      const characters = cleaned.length;
+      const minutes = Math.max(1, Math.ceil(characters / 320));
+      return { characters, minutes };
+    }
+
+    function syncFontPreset(size) {
+      const presetValues = ["14", "15", "16", "18"];
+      const matched = presetValues.find((value) => Number(value) === size);
+      fontPresetSelect.value = matched || "custom";
+    }
+
+    function applyFontSize(size, persist = true) {
+      const normalized = Math.max(13, Math.min(20, Math.round(Number(size) || 15)));
+      currentFontSize = normalized;
+      const scale = normalized / 15;
+      const readingSize = Math.max(11, normalized - 3);
+      document.documentElement.style.setProperty("--article-body-size", `${normalized}px`);
+      document.documentElement.style.setProperty("--article-reading-size", `${readingSize}px`);
+      document.documentElement.style.setProperty("--article-scale", String(scale));
+      fontSizeRange.value = String(normalized);
+      fontSizeValue.textContent = `${normalized}px`;
+      syncFontPreset(normalized);
+      if (persist) {
+        window.localStorage.setItem("md-weixn-font-size", String(normalized));
+      }
+    }
+
+    function resolveAutoMode() {
+      const hour = new Date().getHours();
+      return hour >= 19 || hour < 7 ? "dark" : "light";
+    }
+
+    function applyUIMode(mode, persist = true) {
+      currentMode = mode;
+      const resolvedMode = mode === "auto" ? resolveAutoMode() : mode;
+      document.body.setAttribute("data-ui-mode", resolvedMode);
+      modeButtons.forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.mode === mode);
+      });
+      if (persist) {
+        window.localStorage.setItem("md-weixn-ui-mode", mode);
+      }
+    }
+
+    function countTables(markdown) {
+      return (markdown.match(/^\|(?:\s*:?-{3,}:?\s*\|)+\s*$/gm) || []).length;
+    }
+
+    function updateStats(markdown, renderedText) {
+      const charCount = renderedText.replace(/\s/g, "").length;
+      const paragraphCount = markdown
+        .split(/\n\s*\n/)
+        .map((item) => item.trim())
+        .filter(Boolean).length;
+      const headingCount = (markdown.match(/^#{1,6}\s/gm) || []).length;
+      const tableCount = countTables(markdown);
+
+      stats.innerHTML = `
+        <div>字数 <strong>${charCount}</strong></div>
+        <div>段落 <strong>${paragraphCount}</strong></div>
+        <div>标题 <strong>${headingCount}</strong></div>
+        <div>表格 <strong>${tableCount}</strong></div>
+      `;
+    }
+
+    function applyTheme(themeId) {
+      const theme = themes[themeId] || themes["wechat-default"];
+      currentTheme = themeId in themes ? themeId : "wechat-default";
+      Object.entries(theme.vars).forEach(([key, value]) => {
+        document.documentElement.style.setProperty(key, value);
+      });
+      themeSelect.value = currentTheme;
+      window.localStorage.setItem("md-weixn-theme", currentTheme);
+    }
+
+    function applyLayout(layoutId) {
+      const layout = layouts[layoutId] || layouts.clean;
+      currentLayout = layoutId in layouts ? layoutId : "clean";
+      Object.entries(layout.vars).forEach(([key, value]) => {
+        document.documentElement.style.setProperty(key, value);
+      });
+      layoutSelect.value = currentLayout;
+      window.localStorage.setItem("md-weixn-layout", currentLayout);
+    }
+
+    function normalizeListStyles(root) {
+      root.querySelectorAll("ul").forEach((list) => {
+        list.style.listStyleType = "disc";
+      });
+    }
+
+    function normalizeTables(root) {
+      root.querySelectorAll("table").forEach((table) => {
+        if (table.parentElement && table.parentElement.classList.contains("table-shell")) {
+          return;
+        }
+
+        const shell = document.createElement("div");
+        shell.className = "table-shell";
+        table.parentNode.insertBefore(shell, table);
+        shell.appendChild(table);
+      });
+    }
+
+    function buildArticleHtml(markdownHtml, readingStats) {
+      return `
+        <div class="article-body">
+          <div class="reading-meta">本文 ${readingStats.characters} 字，预计阅读 ${readingStats.minutes} 分钟</div>
+          ${markdownHtml}
+        </div>
+      `;
+    }
+
+    function render() {
+      const markdown = editor.value;
+      const readingStats = getReadingStats(markdown);
+      const bodyHtml = markdown.trim() ? markdownEngine.parse(markdown) : getEmptyState();
+      preview.innerHTML = buildArticleHtml(bodyHtml, readingStats);
+      normalizeListStyles(preview);
+      normalizeTables(preview);
+
+      const bodyText = preview.querySelector(".article-body")?.innerText || "";
+      updateStats(markdown, bodyText);
+    }
+
+    function setInlineStyle(element, styles) {
+      Object.entries(styles).forEach(([key, value]) => {
+        element.style.setProperty(key, value);
+      });
+    }
+
+    function buildStyledCopyHtml() {
+      const theme = themes[currentTheme];
+      const layout = layouts[currentLayout];
+      const clone = preview.cloneNode(true);
+      const vars = theme.vars;
+      const layoutVars = layout.vars;
+
+      setInlineStyle(clone, {
+        "font-family": "-apple-system,BlinkMacSystemFont,'Helvetica Neue','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif",
+        "font-size": `${currentFontSize}px`,
+        "line-height": "1.85",
+        color: vars["--wx-text"],
+        "word-break": "break-word",
+        background: vars["--wx-bg"]
+      });
+
+      clone.querySelectorAll(".article-cover").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 26px",
+          padding: "28px 0 22px",
+          background: layoutVars["--article-cover-bg"],
+          "border-bottom": layoutVars["--article-cover-line"] === "transparent"
+            ? "0"
+            : `1px solid ${vars["--wx-line"]}`
+        });
+      });
+
+      clone.querySelectorAll(".article-title").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0",
+          color: layoutVars["--article-cover-title"],
+          "font-size": layoutVars["--article-title-size"],
+          "line-height": "1.28",
+          "font-weight": layoutVars["--article-title-weight"],
+          "letter-spacing": layoutVars["--article-title-spacing"],
+          "text-align": layoutVars["--article-title-align"]
+        });
+      });
+
+      clone.querySelectorAll(".article-meta").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "12px 0 0",
+          color: layoutVars["--article-cover-meta"],
+          "font-size": "13px",
+          "text-align": layoutVars["--article-meta-align"]
+        });
+      });
+
+      clone.querySelectorAll(".article-body h1").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0.2em 0 0.9em",
+          "padding-bottom": "0.45em",
+          "font-size": `${parseFloat(layoutVars["--article-h1-size"]) * (currentFontSize / 15)}px`,
+          "line-height": "1.45",
+          color: vars["--wx-text-strong"],
+          "border-bottom": `2px solid ${vars["--wx-line"]}`
+        });
+      });
+
+      clone.querySelectorAll(".article-body h2").forEach((node) => {
+        const borderWidth = layoutVars["--article-h2-border-width"];
+        setInlineStyle(node, {
+          margin: "1.5em 0 0.7em",
+          padding: `0 0 0 ${layoutVars["--article-h2-padding-left"]}`,
+          "font-size": `${parseFloat(layoutVars["--article-h2-size"]) * (currentFontSize / 15)}px`,
+          "line-height": "1.45",
+          color: vars["--wx-text-strong"],
+          "border-left": borderWidth === "0px" ? "0" : `${borderWidth} solid ${vars["--wx-highlight"]}`
+        });
+      });
+
+      clone.querySelectorAll(".article-body h3, .article-body h4").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "1.5em 0 0.7em",
+          "font-size": `${(node.tagName === "H3" ? 16 : 15) * (currentFontSize / 15)}px`,
+          "line-height": "1.45",
+          color: vars["--wx-text-strong"]
+        });
+      });
+
+      clone.querySelectorAll(".article-body p").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 1.3em",
+          color: vars["--wx-text"]
+        });
+      });
+
+      clone.querySelectorAll(".reading-meta").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 18px",
+          color: vars["--wx-muted"],
+          "font-size": `${Math.max(11, currentFontSize - 3)}px`,
+          "line-height": "1.6",
+          "letter-spacing": "0.02em"
+        });
+      });
+
+      clone.querySelectorAll(".article-body ul, .article-body ol").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 1.3em",
+          "padding-left": "1.7em",
+          color: vars["--wx-text"]
+        });
+      });
+
+      clone.querySelectorAll(".article-body li").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 0.45em",
+          color: vars["--wx-text"]
+        });
+      });
+
+      clone.querySelectorAll(".article-body blockquote").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 1.3em",
+          padding: layoutVars["--article-blockquote-padding"],
+          color: vars["--wx-muted"],
+          "font-size": "14px",
+          background: vars["--wx-quote-bg"],
+          "border-left": `3px solid ${vars["--wx-quote-border"]}`,
+          "border-radius": layoutVars["--article-blockquote-radius"]
+        });
+      });
+
+      clone.querySelectorAll(".article-body a").forEach((node) => {
+        setInlineStyle(node, {
+          color: vars["--wx-link"],
+          "text-decoration": "none",
+          "border-bottom": `1px solid ${vars["--wx-line"]}`
+        });
+      });
+
+      clone.querySelectorAll(".article-body strong").forEach((node) => {
+        setInlineStyle(node, {
+          color: vars["--wx-text-strong"],
+          "font-weight": "700"
+        });
+      });
+
+      clone.querySelectorAll(".article-body hr").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "2em 0",
+          border: "0",
+          "border-top": `1px solid ${vars["--wx-line"]}`
+        });
+      });
+
+      clone.querySelectorAll(".article-body pre").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 1.3em",
+          padding: "18px",
+          overflow: "auto",
+          "border-radius": "10px",
+          background: vars["--wx-pre-bg"],
+          color: vars["--wx-pre-text"],
+          "font-family": "'Cascadia Code','JetBrains Mono',Consolas,monospace",
+          "font-size": `${13 * (currentFontSize / 15)}px`,
+          "line-height": "1.65",
+          "white-space": "pre-wrap"
+        });
+      });
+
+      clone.querySelectorAll(".article-body :not(pre) > code").forEach((node) => {
+        setInlineStyle(node, {
+          padding: "2px 7px",
+          "border-radius": "5px",
+          background: vars["--wx-code-bg"],
+          color: vars["--wx-code-text"],
+          "font-family": "'Cascadia Code','JetBrains Mono',Consolas,monospace",
+          "font-size": `${13 * (currentFontSize / 15)}px`
+        });
+      });
+
+      clone.querySelectorAll(".article-body pre code").forEach((node) => {
+        setInlineStyle(node, {
+          padding: "0",
+          background: "transparent",
+          color: "inherit",
+          "font-size": "inherit"
+        });
+      });
+
+      clone.querySelectorAll(".article-body .table-shell").forEach((node) => {
+        setInlineStyle(node, {
+          margin: "0 0 1.3em",
+          overflow: "hidden",
+          border: `1px solid ${vars["--wx-line"]}`,
+          "border-radius": layoutVars["--article-table-radius"],
+          background: vars["--wx-bg"]
+        });
+      });
+
+      clone.querySelectorAll(".article-body table").forEach((node) => {
+        setInlineStyle(node, {
+          width: "100%",
+          margin: "0",
+          "border-collapse": "separate",
+          "border-spacing": "0",
+          "font-size": `${14 * (currentFontSize / 15)}px`,
+          border: "0"
+        });
+      });
+
+      clone.querySelectorAll(".article-body th").forEach((node) => {
+        setInlineStyle(node, {
+          padding: "11px 13px",
+          background: vars["--wx-table-head-bg"],
+          color: vars["--wx-text-strong"],
+          "text-align": "left",
+          "font-weight": "700",
+          "border-bottom": `2px solid ${vars["--wx-highlight"]}`,
+          "border-right": `1px solid ${vars["--wx-line"]}`
+        });
+      });
+
+      clone.querySelectorAll(".article-body td").forEach((node) => {
+        setInlineStyle(node, {
+          padding: "10px 13px",
+          color: vars["--wx-text"],
+          "vertical-align": "top",
+          "border-top": `1px solid ${vars["--wx-line"]}`,
+          "border-right": `1px solid ${vars["--wx-line"]}`
+        });
+      });
+
+      clone.querySelectorAll(".article-body th:last-child, .article-body td:last-child").forEach((node) => {
+        node.style.borderRight = "none";
+      });
+
+      clone.querySelectorAll(".article-body tr:nth-child(even) td").forEach((node) => {
+        node.style.background = vars["--wx-table-stripe"];
+      });
+
+      clone.querySelectorAll(".article-body img").forEach((node) => {
+        setInlineStyle(node, {
+          display: "block",
+          "max-width": "100%",
+          margin: "1.2em auto",
+          "border-radius": "8px"
+        });
+      });
+
+      return `
+        <section style="font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:15px;line-height:1.85;color:${vars["--wx-text"]};background:${vars["--wx-bg"]};word-break:break-word;">
+          ${clone.innerHTML}
+        </section>
+      `.trim();
+    }
+
+    async function copyRichContent() {
+      if (!editor.value.trim()) {
+        showToast("先输入一点内容再复制");
+        return;
+      }
+
+      const html = buildStyledCopyHtml();
+      const text = preview.innerText.trim();
+
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([html], { type: "text/html" }),
+            "text/plain": new Blob([text], { type: "text/plain" })
+          })
+        ]);
+        const engineLabel = markdownEngine.mode === "cdn" ? "在线解析" : "离线解析";
+        showToast(`已复制：${layouts[currentLayout].label} / ${themes[currentTheme].label} / ${engineLabel}`);
+      } catch (error) {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(preview);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand("copy");
+        selection.removeAllRanges();
+        showToast("浏览器不支持富文本写入，已退回兼容复制");
+      }
+    }
+
+    function importMarkdownFile(file) {
+      if (!file) {
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        editor.value = String(reader.result || "");
+        render();
+        showToast(`已导入：${file.name}`);
+      };
+      reader.onerror = () => {
+        showToast("文件读取失败");
+      };
+      reader.readAsText(file, "utf-8");
+    }
+
+    themeSelect.addEventListener("change", (event) => {
+      applyTheme(event.target.value);
+      render();
+    });
+
+    modeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        applyUIMode(button.dataset.mode);
+      });
+    });
+
+    layoutSelect.addEventListener("change", (event) => {
+      applyLayout(event.target.value);
+      render();
+    });
+
+    fontPresetSelect.addEventListener("change", (event) => {
+      if (event.target.value === "custom") {
+        return;
+      }
+      applyFontSize(Number(event.target.value));
+      render();
+    });
+
+    fontSizeRange.addEventListener("input", (event) => {
+      applyFontSize(Number(event.target.value));
+      render();
+    });
+
+    importBtn.addEventListener("click", () => {
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", (event) => {
+      const [file] = event.target.files || [];
+      importMarkdownFile(file);
+      fileInput.value = "";
+    });
+
+    editor.addEventListener("input", render);
+    editor.addEventListener("paste", () => window.setTimeout(render, 0));
+    previewStage.addEventListener("scroll", updateBackToTopVisibility);
+    window.addEventListener("scroll", updateBackToTopVisibility, { passive: true });
+
+    clearBtn.addEventListener("click", () => {
+      editor.value = "";
+      render();
+    });
+
+    sampleBtn.addEventListener("click", () => {
+      editor.value = sampleMarkdown;
+      render();
+    });
+
+    copyBtn.addEventListener("click", copyRichContent);
+    backToTopBtn.addEventListener("click", () => {
+      previewStage.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    applyUIMode(currentMode, false);
+    applyTheme(currentTheme);
+    applyLayout(currentLayout);
+    applyFontSize(currentFontSize, false);
+    render();
+    updateBackToTopVisibility();
+  </script>
+</body>
+</html>
